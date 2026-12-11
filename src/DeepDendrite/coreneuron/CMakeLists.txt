@@ -353,13 +353,10 @@ endif()
 set(link_cudacoreneuron)
 set(link_reportinglib)
 
-#@TODO: CMake should have option for arch
 if(ENABLE_OPENACC AND ENABLE_CUDA_MODULES)
     cuda_add_library("cudacoreneuron" ${coreneuron_cuda_files} OPTIONS
-        -arch=sm_70
-        -gencode=arch=compute_70,code=compute_70
-        #-arch=compute_70
-        #-code=sm_70,compute_70
+        -gencode=arch=compute_${GPU_ARCH},code=sm_${GPU_ARCH}
+        -gencode=arch=compute_${GPU_ARCH},code=compute_${GPU_ARCH}
         -Xcompiler -fPIC
     )
     set(link_cudacoreneuron cudacoreneuron)

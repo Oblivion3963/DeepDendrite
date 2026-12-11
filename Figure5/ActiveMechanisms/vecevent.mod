@@ -66,19 +66,21 @@ NET_RECEIVE (w) {
 
 DESTRUCTOR {
 VERBATIM
-	void* vv = (void*)(_p_ptr);  
-        if (vv) {
+#if !NRNBBCORE
+	IvocVect* vv = (IvocVect*)(_p_ptr);
+	if (vv) {
 		hoc_obj_unref(*vector_pobj(vv));
 	}
+#endif
 ENDVERBATIM
 }
 
 PROCEDURE element() {
-VERBATIM	
-  { void* vv; int i, size; double* px;
+VERBATIM
+  { IvocVect* vv; int i, size; double* px;
 	i = (int)index;
 	if (i >= 0) {
-		vv = (void*)(_p_ptr);
+		vv = (IvocVect*)(_p_ptr);
 		if (vv) {
 			size = vector_capacity(vv);
 			px = vector_vec(vv);
@@ -103,12 +105,12 @@ VERBATIM
 	void** pv;
 	void* ptmp = NULL;
 	if (ifarg(1)) {
-		ptmp = vector_arg(1);
-		hoc_obj_ref(*vector_pobj(ptmp));
+		ptmp = (void*)vector_arg(1);
+		hoc_obj_ref(*vector_pobj((IvocVect*)ptmp));
 	}
 	pv = (void**)(&_p_ptr);
 	if (*pv) {
-		hoc_obj_unref(*vector_pobj(*pv));
+		hoc_obj_unref(*vector_pobj((IvocVect*)(*pv)));
 	}
 	*pv = ptmp;
   }
@@ -122,10 +124,10 @@ static void bbcore_write(double* xarray, int* iarray, int* xoffset, int* ioffset
   double *xa, *dv;
   dsize = 0;
   if (_p_ptr) {
-    dsize = vector_capacity(_p_ptr);
+    dsize = vector_capacity((IvocVect*)_p_ptr);
   }
   if (xarray) {
-    void* vec = _p_ptr;
+    IvocVect* vec = (IvocVect*)_p_ptr;
     ia = iarray + *ioffset;
     xa = xarray + *xoffset;
     ia[0] = dsize;
@@ -147,8 +149,8 @@ static void bbcore_read(double* xarray, int* iarray, int* xoffset, int* ioffset,
   xa = xarray + *xoffset;
   ia = iarray + *ioffset;
   dsize = ia[0];
-  _p_ptr = vector_new1(dsize);
-  dv = vector_vec(_p_ptr);
+  _p_ptr = (void*)vector_new1(dsize);
+  dv = vector_vec((IvocVect*)_p_ptr);
   for (i = 0; i < dsize; ++i) {
     dv[i] = xa[i];
   }

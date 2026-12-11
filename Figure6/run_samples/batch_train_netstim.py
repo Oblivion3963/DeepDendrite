@@ -12,7 +12,7 @@ import sys
 
 h.Random().Random123_globalindex(1234)
 
-h.load_file('stdgui.hoc')
+h.load_file('stdrun.hoc')
 
 pc = h.ParallelContext()
 
@@ -229,7 +229,7 @@ if __name__ == '__main__':
 
     bbcorewrite_folder = sys.argv[-1]
     if rank == 0 and not os.path.isdir(bbcorewrite_folder):
-        os.mkdir(bbcorewrite_folder)
+        os.makedirs(bbcorewrite_folder, exist_ok=True)
     pc.barrier()
     with open(os.path.join(bbcorewrite_folder, "gap_params"), "w") as f:
         f.writelines(str(len(out_gap)) + "\n")
@@ -268,8 +268,7 @@ if __name__ == '__main__':
 
     timeit("write data", rank)
 
-    cmd = 'mv ./secnamelist0.txt ./map_node2sec0 ' + bbcorewrite_folder
-    os.system(cmd)
+    export_sec_node_mapping(bbcorewrite_folder, int(rank))
     
     if pc.id() == 0:
         print("ok")

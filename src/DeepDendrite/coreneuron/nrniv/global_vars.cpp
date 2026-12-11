@@ -110,6 +110,11 @@ void set_globals(const char* path, bool cli_global_seed, int cli_global_seed_val
                         nrn_assert(sscanf(line, "%lf\n", &val) == 1);
                         pval[i] = val;
                     }
+                } else {
+                    // Skip array entries for globals unknown to CoreNEURON (e.g. newer NEURON globals)
+                    for (int i = 0; i < n; ++i) {
+                        nrn_assert(fgets(line, 256, f) != NULL);
+                    }
                 }
             } else {
                 nrn_assert(0);

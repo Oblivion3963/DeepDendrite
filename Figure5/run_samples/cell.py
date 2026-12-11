@@ -1,5 +1,5 @@
 import numpy as np
-from neuron import h, gui
+from neuron import h
 import queue
 import pdb
 
@@ -31,7 +31,6 @@ def basal_random_synapse(HCell,synaptic_loc):
         if len1 >= synaptic_loc:
             x = (synaptic_loc-len0)/sec.L
             return sec,x
-        h.pop_section()
         len0 = len1
 
 
@@ -44,7 +43,6 @@ def apical_random_synapse(HCell,synaptic_loc):
         if len1 >= synaptic_loc:
             x = (synaptic_loc-len0)/sec.L
             return sec,x
-        h.pop_section()
         len0 = len1
 
 # Choose random number_of_synapses locations on HCell
@@ -303,7 +301,6 @@ class HPC:
                 if dis > step_dist:
                     push_sub_tree = True
                     self.spine_seg_list.append(seg)
-                h.pop_section()
             if push_sub_tree:
                 sl = h.SectionList()
                 sl.subtree(section)
@@ -316,9 +313,7 @@ class HPC:
                     if str(child).find("axon") > -1:
                         continue
                     q.put(child)
-            h.pop_section()
 
-        h.pop_section()
         nspine_seg = len(self.spine_seg_list)
         #self.head_list_by_seg = [[]] * nspine_seg
         #self.neck_list_by_seg = [[]] * nspine_seg
@@ -365,7 +360,6 @@ class HPC:
             SynList[-1].tau1 = config.TAU_1_AMPA
             SynList[-1].tau2 = config.TAU_2_AMPA
             ConList[-1].weight[0]= config.AMPA_W
-            h.pop_section()
 
 
         for j in range(num_of_synapses):
@@ -379,7 +373,6 @@ class HPC:
             SynList[-1].n_NMDA = config.N_NMDA
             SynList[-1].gama_NMDA = config.GAMMA_NMDA
             ConList[-1].weight[0] = config.NMDA_W
-            h.pop_section()
 
     def attach_background_noise(self, all_spike_times, rd, config):
         self.back_stim_list = []
@@ -397,15 +390,14 @@ class HPC:
             vs.play(v)
 
             seg = syn_segments[i]
-            ampa = h.Exp2Syn(seg, sec = seg.sec)
+            ampa = h.Exp2Syn(seg)
             ampa.e = config.E_SYN
             ampa.tau1 = config.TAU_1_AMPA
             ampa.tau2 = config.TAU_2_AMPA
             nc_ampa = h.NetCon(vs, ampa)
             nc_ampa.weight[0]= config.AMPA_W
-            h.pop_section()
 
-            nmda = h.NMDA(seg, sec = seg.sec)
+            nmda = h.NMDA(seg)
             nmda.e=config.E_SYN
             nmda.tau_r_NMDA = config.TAU_1_NMDA
             nmda.tau_d_NMDA = config.TAU_2_NMDA
@@ -413,7 +405,6 @@ class HPC:
             nmda.gama_NMDA = config.GAMMA_NMDA
             nc_nmda = h.NetCon(vs, nmda)
             nc_nmda.weight[0] = config.NMDA_W * np.random.uniform(1.2, 2.5)
-            h.pop_section()
 
             self.back_stim_list.append((v, vs, nc_ampa, nc_nmda, ampa, nmda, spikes))
 

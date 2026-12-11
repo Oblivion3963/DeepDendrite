@@ -170,3 +170,46 @@ def setup_nrnbbcore_register_mapping(rings):
         pc.nrnbbcore_register_mapping(gid, "dend", densec, denseg)
 
     return recordlist
+
+
+def export_sec_node_mapping(output_dir, rank=0):
+    """Export secnamelist<rank>.txt and map_node2sec<rank> using NEURON's Python API.
+
+    Replaces the legacy C-level dump in src/nrn_modify/src/nrnoc/multicore.c so that
+    stock NEURON 9.0.2 can be used directly with DeepDendrite.
+    Must be called after h.cvode.cache_efficient(1) and h.stdinit().
+    """
+    sections = []
+    node_to_sec = {}
+    for sec in h.allsec():
+        sec_idx = len(sections)
+        sections.append(sec.name())
+        is_root = sec.parentseg() is None
+        for seg in sec.allseg():
+            if seg.x == 0.0 and not is_root:
+                continue
+            idx = seg.node_index()
+            if idx >= 0:
+                node_to_sec[idx] = sec_idx
+
+    nnode = (max(node_to_sec.keys()) + 1) if node_to_sec else 0
+    missing = [i for i in range(nnode) if i not in node_to_sec]
+    if missing:
+        raise RuntimeError(
+            "Unmapped node indices (%d missing, first=%d). "
+            "Ensure h.cvode.cache_efficient(1) and h.stdinit() were called."
+            % (len(missing), missing[0])
+        )
+
+    os.makedirs(output_dir, exist_ok=True)
+    secname_path = os.path.join(output_dir, "secnamelist%d.txt" % int(rank))
+    with open(secname_path, "w") as f:
+        f.write("%d\n" % len(sections))
+        for name in sections:
+            f.write("%s\n" % name)
+
+    node2sec_path = os.path.join(output_dir, "map_node2sec%d" % int(rank))
+    with open(node2sec_path, "w") as f:
+        f.write("%d\n" % nnode)
+        for inode in range(nnode):
+            f.write("%d\n" % node_to_sec[inode])

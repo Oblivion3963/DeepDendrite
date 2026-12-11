@@ -347,21 +347,29 @@ void nrn_read_filesdat(int& ngrp, int*& grp, int multiple, int*& imult, const ch
     grp = new int[iNumFiles * multiple / nrnmpi_numprocs + 1];
     imult = new int[iNumFiles * multiple / nrnmpi_numprocs + 1];
 
-    // irerate over gids in files.dat
+    // iterate over gids in files.dat (line-based parsing so optional extra columns
+    // written by newer NEURON versions are safely ignored)
+    char linebuf[256];
     for (int iNum = 0; iNum < iNumFiles * multiple; ++iNum) {
-        int iFile;
+        int iFile = 0;
 
-        nrn_assert(fscanf(fp, "%d\n", &iFile) == 1);
+        nrn_assert(fgets(linebuf, sizeof(linebuf), fp) != NULL);
+        nrn_assert(sscanf(linebuf, "%d", &iFile) == 1);
         if ((iNum % nrnmpi_numprocs) == nrnmpi_myid) {
             grp[ngrp] = iFile;
             imult[ngrp] = iNum / iNumFiles;
             ngrp++;
         }
         if ((iNum + 1) % iNumFiles == 0) {
-            // re-read file for each multiple (skipping the two header lines)
+            // reset to start of file list for multiple > 1
             rewind(fp);
-            fscanf(fp, "%*s\n");
-            fscanf(fp, "%*d\n");
+            nrn_assert(fgets(linebuf, sizeof(linebuf), fp) != NULL);  // version
+            int tmp_n = 0;
+            nrn_assert(fgets(linebuf, sizeof(linebuf), fp) != NULL);
+            nrn_assert(sscanf(linebuf, "%d", &tmp_n) == 1);
+            if (tmp_n == -1) {
+                nrn_assert(fgets(linebuf, sizeof(linebuf), fp) != NULL);
+            }
         }
     }
 
@@ -830,7 +838,7 @@ void fill_param_idx_ptrs_art(NrnThread &nt,
     int mech_type = nrn_get_mechtype(mod_name.c_str());
     if (mech_type == -1)
     {
-        printf("mech %s not exist\n");
+        printf("mech %s not exist\n", mod_name.c_str());
         exit(-1);
     }
     //printf("%s %d %s\n", mod_name.c_str(), mech_order, param_name.c_str());
@@ -1340,13 +1348,37 @@ void read_phasegap(FileHandler& F, int imult, NrnThread& nt) {
     int chkpntsave = F.checkpoint();
     F.checkpoint(0);
 
-    si.ntar = F.read_int();
-    si.nsrc = F.read_int();
-    si.type = F.read_int();
-    si.ix_vpre = F.read_int();
-    si.sid_target = F.read_array<int>(si.ntar);
-    si.sid_src = F.read_array<int>(si.nsrc);
-    si.v_indices = F.read_array<int>(si.nsrc);
+    if (bbcore_input_version_minor >= 5) {
+        // NEURON 8.x / 9.0.2 (bbcore_write_version >= 1.5) generalized partrans format:
+        // nsrc, ntar, src_type[nsrc], src_index[nsrc], src_sid[nsrc],
+        //             tar_type[ntar], tar_index[ntar], tar_sid[ntar]
+        si.nsrc = F.read_int();
+        si.ntar = F.read_int();
+        if (si.nsrc == 0 && si.ntar == 0) {
+            F.checkpoint(chkpntsave);
+            return;
+        }
+        int* src_type = F.read_array<int>(si.nsrc);
+        int* src_index = F.read_array<int>(si.nsrc);
+        si.sid_src = F.read_array<int>(si.nsrc);
+        int* tar_type = F.read_array<int>(si.ntar);
+        int* tar_index = F.read_array<int>(si.ntar);
+        si.sid_target = F.read_array<int>(si.ntar);
+        si.v_indices = src_index;
+        si.type = (si.ntar > 0) ? tar_type[0] : 0;
+        si.ix_vpre = (si.ntar > 0) ? tar_index[0] : 0;
+        delete[] src_type;
+        delete[] tar_type;
+        delete[] tar_index;
+    } else {
+        si.ntar = F.read_int();
+        si.nsrc = F.read_int();
+        si.type = F.read_int();
+        si.ix_vpre = F.read_int();
+        si.sid_target = F.read_array<int>(si.ntar);
+        si.sid_src = F.read_array<int>(si.nsrc);
+        si.v_indices = F.read_array<int>(si.nsrc);
+    }
 
     F.checkpoint(chkpntsave);
     printf("nsrc:%d ntar:%d type:%d ix_vpre:%d\n", si.nsrc, si.ntar, si.type, si.ix_vpre);
@@ -2455,8 +2487,22 @@ for (int i=0; i < nt.end; ++i) {
         }
         if (ix < 0) {
             ix = -ix;
-            int index = ix / 100;
-            int type = ix - index * 100;
+            // NEURON 7.6 (bbcore 1.2) encoded agid as -(type + 100 * index);
+            // NEURON 8.x / 9.0.2 (bbcore >= 1.3) encoded agid as -(type + 1000 * index).
+            const int primary_stride = (bbcore_input_version_minor >= 3) ? 1000 : 100;
+            const int fallback_stride = (primary_stride == 1000) ? 100 : 1000;
+            int index = ix / primary_stride;
+            int type = ix - index * primary_stride;
+            if (type <= 0 || type >= n_memb_func || pnt_map[type] <= 0 ||
+                !nt._ml_list[type] || index >= nt._ml_list[type]->nodecount) {
+                int alt_index = ix / fallback_stride;
+                int alt_type = ix - alt_index * fallback_stride;
+                if (alt_type > 0 && alt_type < n_memb_func && pnt_map[alt_type] > 0 &&
+                    nt._ml_list[alt_type] && alt_index < nt._ml_list[alt_type]->nodecount) {
+                    index = alt_index;
+                    type = alt_type;
+                }
+            }
             Point_process* pnt = nt.pntprocs + (pnt_offset[type] + index);
             ps->pntsrc_ = pnt;
             // pnt->_presyn = ps;
@@ -2609,15 +2655,27 @@ for (int i=0; i < nt.end; ++i) {
     ntc.bcpdcnt = new int[npnt];
     ntc.bcptype = new int[npnt];
 #endif
-    for (NrnThreadMembList* tml = nt.tml; tml; tml = tml->next) {
-        int type = tml->index;
-        if (!nrn_bbcore_read_[type]) {
-            continue;
+    int bcp_count = direct ? 0 : npnt;
+    if (direct) {
+        for (NrnThreadMembList* tml = nt.tml; tml; tml = tml->next) {
+            if (nrn_bbcore_read_[tml->index]) {
+                ++bcp_count;
+            }
         }
+    }
+    NrnThreadMembList* bcp_tml = nt.tml;
+    for (int ibcp = 0; ibcp < bcp_count; ++ibcp) {
+        int type = -1;
         int* iArray = NULL;
         double* dArray = NULL;
-        int icnt, dcnt;
+        int icnt = 0, dcnt = 0;
         if (direct) {
+            while (bcp_tml && !nrn_bbcore_read_[bcp_tml->index]) {
+                bcp_tml = bcp_tml->next;
+            }
+            nrn_assert(bcp_tml != NULL);
+            type = bcp_tml->index;
+            bcp_tml = bcp_tml->next;
             (*nrn2core_get_dat2_corepointer_mech_)(nt.id, type, icnt, dcnt, iArray, dArray);
         } else {
             type = F.read_int();
@@ -2628,6 +2686,11 @@ for (int i=0; i < nt.end; ++i) {
             }
             if (dcnt) {
                 dArray = F.read_array<double>(dcnt);
+            }
+            if (!nrn_bbcore_read_[type]) {
+                if (icnt) delete[] iArray;
+                if (dcnt) delete[] dArray;
+                continue;
             }
         }
         if (!nrn_bbcore_write_[type] && nrn_checkpoint_arg_exists) {

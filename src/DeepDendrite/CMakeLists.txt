@@ -36,7 +36,10 @@
 
 # Initial Setup
 
-CMAKE_MINIMUM_REQUIRED(VERSION 3.7)
+CMAKE_MINIMUM_REQUIRED(VERSION 3.15)
+if(POLICY CMP0146)
+    cmake_policy(SET CMP0146 OLD)
+endif()
 PROJECT(coreneuron)
 set(CORENEURON_DESCRIPTION "BBP CoreNeuron simulator")
 
@@ -64,10 +67,15 @@ option(ENABLE_NMODL "Enable external nmodl source-to-source compiler" OFF)
 option(ENABLE_CALIPER "Enable Caliper instrumentation" OFF)
 option(CORENEURON_ENABLE_LIKWID "Enable LIKWID instrumentation" OFF)
 
-## set C++11 standard to be default
-set(CMAKE_CXX_STANDARD 11)
+## set C++14 standard to be default (compatible with modern NVHPC/GCC and legacy C++11 code)
+if(NOT DEFINED CMAKE_CXX_STANDARD)
+    set(CMAKE_CXX_STANDARD 14)
+endif()
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+
+## Target NVIDIA GPU compute capability (e.g. 70=V100, 80=A100, 86=RTX3090, 89=RTX4090/L40, 90=H100)
+set(GPU_ARCH "80" CACHE STRING "NVIDIA GPU compute capability (e.g. 70, 80, 86, 89, 90)")
 
 set(FRONTEND_C_COMPILER gcc CACHE FILEPATH "C compiler for building mod2c [frontend executable]")
 set(FRONTEND_CXX_COMPILER g++ CACHE FILEPATH "C++ compiler for building mod2c [frontend executable]")
@@ -264,7 +272,15 @@ endif()
 
 if(ENABLE_OPENACC)
     set(COMPILE_LIBRARY_TYPE "STATIC")
-    if(${CMAKE_C_COMPILER_ID} STREQUAL "PGI" OR ${CMAKE_C_COMPILER_ID} STREQUAL "NVHPC")
+    if(${CMAKE_C_COMPILER_ID} STREQUAL "NVHPC")
+        add_definitions( -DPG_ACC_BUGS)
+        set(ACC_FLAGS "-acc=gpu -gpu=cc${GPU_ARCH} -Minline=size:200,levels:10")
+        if (ENABLE_OPENACC_INFO)
+            set(ACC_FLAGS "${ACC_FLAGS} -Minfo=acc")
+        endif()
+        set(CMAKE_C_FLAGS "${ACC_FLAGS} ${CMAKE_C_FLAGS}")
+        set(CMAKE_CXX_FLAGS "${ACC_FLAGS} ${CMAKE_CXX_FLAGS}")
+    elseif(${CMAKE_C_COMPILER_ID} STREQUAL "PGI")
         add_definitions( -DPG_ACC_BUGS)
         set(ACC_FLAGS "-acc -Minline=size:200,levels:10")
         if (ENABLE_OPENACC_INFO)

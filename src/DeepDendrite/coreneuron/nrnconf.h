@@ -64,6 +64,8 @@ extern int rev_dt;
 extern int secondorder;
 extern int stoprun;
 extern const char* bbcore_write_version;
+extern int bbcore_input_version_major;
+extern int bbcore_input_version_minor;
 #define tstopbit (1 << 15)
 #define tstopset stoprun |= tstopbit
 #define tstopunset stoprun &= (~tstopbit)

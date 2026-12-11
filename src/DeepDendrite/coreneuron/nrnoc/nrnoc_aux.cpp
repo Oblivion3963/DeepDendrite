@@ -38,7 +38,9 @@ int v_structure_change;
 int diam_changed;
 #define MAXERRCOUNT 5
 int hoc_errno_count;
-const char* bbcore_write_version = "1.2";
+const char* bbcore_write_version = "1.6";
+int bbcore_input_version_major = 1;
+int bbcore_input_version_minor = 6;
 
 char* pnt_name(Point_process* pnt) {
     return memb_func[pnt->_type].sym;
@@ -150,16 +152,20 @@ double hoc_Exp(double x) {
     return exp(x);
 }
 
-/* check for version bbcore_write version between NEURON and CoreNEURON
- * abort in case of missmatch
+/* check for bbcore_write version between NEURON (7.6 .. 9.0.2) and DeepDendrite.
+ * Accepts dataset format versions 1.2 through 1.7 and records the parsed version
+ * so readers can adapt to NEURON 9.0.2 (1.6) as well as legacy (1.2) datasets.
  */
 void check_bbcore_write_version(const char* version) {
-    if (strcmp(version, bbcore_write_version) != 0) {
+    int major = 0, minor = 0;
+    if (sscanf(version, "%d.%d", &major, &minor) != 2 || major != 1 || minor < 2 || minor > 7) {
         if (nrnmpi_myid == 0)
             fprintf(stderr,
-                    "Error: Incompatible binary input dataset version (expected %s, input %s)\n",
-                    bbcore_write_version, version);
+                    "Error: Incompatible binary input dataset version (supported 1.2..1.7, input %s)\n",
+                    version);
         abort();
     }
+    bbcore_input_version_major = major;
+    bbcore_input_version_minor = minor;
 }
 }  // namespace coreneuron

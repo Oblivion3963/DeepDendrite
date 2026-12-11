@@ -16,10 +16,10 @@ import sys
 #os.system('nrnivmodl ../ActiveMechanisms/')
 
 import numpy as np
-from neuron import h, gui
+from neuron import h
+h.load_file("stdrun.hoc")
 import matplotlib.pyplot as plt
 import math
-import progressbar
 from commonutils import *
 from cell import *
 
@@ -152,7 +152,6 @@ for jx,number_of_synapses in enumerate(DISTRIB_SYNS_RANGE):
         gid = jx * NUMBER_OF_RUNS_DIST + rep
         pc.set_gid2node(gid, pc.id())
         nc = h.NetCon(cell.HCell.soma[0](0.5)._ref_v, None, sec = cell.HCell.soma[0])
-        h.pop_section()
         pc.cell(gid, nc)
         cell_list.append(cell)
         nc_list.append(nc)
@@ -219,7 +218,6 @@ for jx,number_of_clusters in enumerate(CLUSTERS_RANGE):
         gid = ndistrib + jx * NUMBER_OF_RUNS_CLUSTER + rep
         pc.set_gid2node(gid, pc.id())
         nc = h.NetCon(cell.HCell.soma[0](0.5)._ref_v, None, sec = cell.HCell.soma[0])
-        h.pop_section()
         pc.cell(gid, nc)
         cell_list.append(cell)
         nc_list.append(nc)
@@ -250,6 +248,7 @@ h.cvode.cache_efficient(1)
 pc.set_maxstep(10)
 h.stdinit()
 pc.nrnbbcore_write(bbcorewrite_folder)
+export_sec_node_mapping(bbcorewrite_folder, int(pc.id()))
 pc.barrier()
 timeit("write data", pc.id())
 

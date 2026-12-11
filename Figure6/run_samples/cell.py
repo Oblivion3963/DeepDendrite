@@ -83,13 +83,9 @@ def gen_rec_vols_file(neuron_list):
                 if i > 0:
                     indices_list.append((ipoint - 1, ipoint))
                 ipoint += 1
-                h.pop_section()
-                h.pop_section()
-                h.pop_section()
             for seg in sec:
                 rec_seg_list.append(seg)
                 offset += 1
-            h.pop_section()
 
     nvertices = len(vertex_list)
     parent = [-1] * nvertices
@@ -172,7 +168,6 @@ class Network_parallel:
                 sec.g_pas = 1e-4
             self.inputs.append(inputNeuron)
             nc = h.NetCon(inputNeuron.soma(0.5)._ref_v, None, sec=inputNeuron.soma)
-            h.pop_section()
             self.nclist_in.append(nc)
             self.pc.cell(gid, nc)
             
@@ -194,7 +189,6 @@ class Network_parallel:
                 sec.cm = HIDDEN_CM
             self.hiddens.append(hiddenNeuron)
             nc = h.NetCon(hiddenNeuron.soma[0](0.5)._ref_v, None, sec=hiddenNeuron.soma[0])
-            h.pop_section()
             self.nclist_h.append(nc)
             self.pc.cell(gid, nc)
 
@@ -213,7 +207,6 @@ class Network_parallel:
                 sec.g_pas = 1e-4
             self.outputs.append(outputNeuron)
             nc = h.NetCon(outputNeuron.soma(0.5)._ref_v, None, sec=outputNeuron.soma)
-            h.pop_section()
             self.nclist_out.append(nc)
             self.pc.cell(gid, nc)
 
@@ -281,7 +274,6 @@ class Network_parallel:
                 sid_v_gap = targid + self.sid_offset
                 gap_src_params.append("%s 0.5 soma v"%target.soma)
                 src_mechs.append(None)
-                h.pop_section()
         for i in range(self.N_hidden):
             targid = self.N_in + i + self.gid_start
             if self.pc.gid_exists(targid):
@@ -289,7 +281,6 @@ class Network_parallel:
                 sid_v_gap = targid + self.sid_offset
                 gap_src_params.append("%s 0.5 soma v"%target.soma[0])
                 src_mechs.append(None)
-                h.pop_section()
         for i in range(self.N_out):
             targid = self.N_in + self.N_hidden + i + self.gid_start
             if self.pc.gid_exists(targid):
@@ -297,7 +288,6 @@ class Network_parallel:
                 sid_v_gap = targid + self.sid_offset
                 gap_src_params.append("%s 0.5 soma v"%target.soma)
                 src_mechs.append(None)
-                h.pop_section()
 
         # output to inter
         self.synlist_out2inter = []
@@ -317,35 +307,8 @@ class Network_parallel:
                 non_v_gap(syn, "u_" + str(i), sid_start + i + self.sid_offset - self.gid_start, gap_src_params, self.gap_out_lines, gap_mechs)
 
             sid_start = self.N_in + self.N_hidden + self.N_out + self.gid_start
-            gap_src_params.append("%s %f BP_Syn s_0"%(tgt_seg.sec, tgt_seg.x))
-            h.pop_section()
-            #self.pc.source_var(syn._ref_s_1, sid_start + 1 + self.sid_offset, sec = interNeuron.soma)
-            gap_src_params.append("%s %f BP_Syn s_1"%(tgt_seg.sec, tgt_seg.x))
-            h.pop_section()
-            #self.pc.source_var(syn._ref_s_2, sid_start + 2 + self.sid_offset, sec = interNeuron.soma)
-            gap_src_params.append("%s %f BP_Syn s_2"%(tgt_seg.sec, tgt_seg.x))
-            h.pop_section()
-            #self.pc.source_var(syn._ref_s_3, sid_start + 3 + self.sid_offset, sec = interNeuron.soma)
-            gap_src_params.append("%s %f BP_Syn s_3"%(tgt_seg.sec, tgt_seg.x))
-            h.pop_section()
-            #self.pc.source_var(syn._ref_s_4, sid_start + 4 + self.sid_offset, sec = interNeuron.soma)
-            gap_src_params.append("%s %f BP_Syn s_4"%(tgt_seg.sec, tgt_seg.x))
-            h.pop_section()
-            #self.pc.source_var(syn._ref_s_5, sid_start + 5 + self.sid_offset, sec = interNeuron.soma)
-            gap_src_params.append("%s %f BP_Syn s_5"%(tgt_seg.sec, tgt_seg.x))
-            h.pop_section()
-            #self.pc.source_var(syn._ref_s_6, sid_start + 6 + self.sid_offset, sec = interNeuron.soma)
-            gap_src_params.append("%s %f BP_Syn s_6"%(tgt_seg.sec, tgt_seg.x))
-            h.pop_section()
-            #self.pc.source_var(syn._ref_s_7, sid_start + 7 + self.sid_offset, sec = interNeuron.soma)
-            gap_src_params.append("%s %f BP_Syn s_7"%(tgt_seg.sec, tgt_seg.x))
-            h.pop_section()
-            #self.pc.source_var(syn._ref_s_8, sid_start + 8 + self.sid_offset, sec = interNeuron.soma)
-            gap_src_params.append("%s %f BP_Syn s_8"%(tgt_seg.sec, tgt_seg.x))
-            h.pop_section()
-            #self.pc.source_var(syn._ref_s_9, sid_start + 9 + self.sid_offset, sec = interNeuron.soma)
-            gap_src_params.append("%s %f BP_Syn s_9"%(tgt_seg.sec, tgt_seg.x))
-            h.pop_section()
+            for s_idx in range(10):
+                gap_src_params.append("%s %f BP_Syn s_%d"%(tgt_seg.sec, tgt_seg.x, s_idx))
 
         # input to hidden
         # transfer resistance matrix

@@ -280,6 +280,12 @@ void hoc_register_prop_size(int type, int psize, int dpsize) {
     pold = nrn_prop_param_size_[type];
     dpold = nrn_prop_dparam_size_[type];
     if (psize != pold || dpsize != dpold) {
+        if (nrnmpi_myid == 0) {
+            fprintf(stderr,
+                    "Warning: Mechanism %s (type %d) size mismatch: DeepDendrite(p=%d, dp=%d) vs NEURON(p=%d, dp=%d)\n",
+                    memb_func[type].sym ? memb_func[type].sym : "unknown", type, psize, dpsize,
+                    pold, dpold);
+        }
         different_mechanism_type.push_back(type);
     }
     nrn_prop_param_size_[type] = psize;

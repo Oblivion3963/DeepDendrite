@@ -99,9 +99,9 @@ void mk_mech(const char* datpath) {
     FILE* f;
     f = fopen(fname, "r");
     if (!f) {
-        fprintf(stderr, "Error: couldn't find byteswap1.dat file in the dataset directory \n");
+        nrn_need_byteswap = 0;
+        return;
     }
-    nrn_assert(f);
     // file consists of int32_t binary 1 . After reading can decide if
     // binary info in files needs to be byteswapped.
     int32_t x;
@@ -142,6 +142,10 @@ static void mk_mech(std::istream& s) {
         char mname[100];
         int type = 0, pnttype = 0, is_art = 0, is_ion = 0, dsize = 0, pdsize = 0;
         nrn_assert(s >> mname >> type >> pnttype >> is_art >> is_ion >> dsize >> pdsize);
+        {
+            std::string _rest;
+            std::getline(s, _rest);
+        }
         nrn_assert(i == type);
 #ifdef DEBUG
         printf("%s %d %d %d %d %d %d\n", mname, type, pnttype, is_art, is_ion, dsize, pdsize);

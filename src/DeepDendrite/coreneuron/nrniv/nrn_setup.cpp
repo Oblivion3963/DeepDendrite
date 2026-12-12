@@ -1820,16 +1820,24 @@ void read_phase2(FileHandler& F, int imult, NrnThread& nt) {
 #endif
     NrnThreadMembList* tml;
 
-    int n_outputgid, ndiam, nmech, *tml_index, *ml_nodecount;
+    int n_outputgid, n_real_gid, ndiam, nmech, *tml_index, *ml_nodecount;
     if (direct) {
         int nidata, nvdata;
         (*nrn2core_get_dat2_1_)(nt.id, n_outputgid, nt.ncell, nt.end, ndiam, nmech, tml_index,
                                 ml_nodecount, nidata, nvdata, nt.n_weight);
+        n_real_gid = nt.ncell;
         nt._nidata = nidata;
         nt._nvdata = nvdata;
     } else {
-        n_outputgid = F.read_int();
-        nt.ncell = F.read_int();
+        if (bbcore_input_version_minor >= 8) {
+            nt.ncell = F.read_int();        // n_real_cell
+            n_outputgid = F.read_int();     // ngid
+            n_real_gid = F.read_int();      // n_real_gid (voltage-threshold presyns)
+        } else {
+            n_outputgid = F.read_int();
+            nt.ncell = F.read_int();
+            n_real_gid = nt.ncell;
+        }
         nt.end = F.read_int();
         ndiam = F.read_int();  // 0 if not needed, else nt.end
         nmech = F.read_int();
@@ -1943,7 +1951,7 @@ void read_phase2(FileHandler& F, int imult, NrnThread& nt) {
     delete[] ml_nodecount;
 
     if (shadow_rhs_cnt) {
-        nt._shadow_rhs = (double*)ecalloc_align(nrn_soa_padded_size(shadow_rhs_cnt, 1),
+        nt._shadow_rhs = (double*)ecalloc_align(nrn_soa_padded_size(shadow_rhs_cnt, 0),
                                                 NRN_SOA_BYTE_ALIGN, sizeof(double));
         nt._shadow_d = (double*)ecalloc_align(nrn_soa_padded_size(shadow_rhs_cnt, 0),
                                               NRN_SOA_BYTE_ALIGN, sizeof(double));
@@ -2087,6 +2095,11 @@ void read_phase2(FileHandler& F, int imult, NrnThread& nt) {
 
         if (szdp) {
             mech_layout<int>(F, ml->pdata, n, szdp, layout);
+            if (!direct && bbcore_input_version_minor >= 8) {
+                int npointer = F.read_int();
+                int nmodlrandom = F.read_int();
+                nrn_assert(npointer == 0 && nmodlrandom == 0);
+            }
             //for (int i = 0; i < n; i++)
             //{
             //    printf("type:%d pdata %d:", type, i);
@@ -2472,17 +2485,19 @@ for (int i=0; i < nt.end; ++i) {
         node_permute(output_vindex, nt.n_presyn, nt._permute);
     }
     if (!direct) {
-        output_threshold = F.read_array<double>(nt.ncell);
+        output_threshold = F.read_array<double>(n_real_gid);
     }
 #if CHKPNTDEBUG
-    ntc.output_threshold = new double[nt.ncell];
-    memcpy(ntc.output_threshold, output_threshold, nt.ncell * sizeof(double));
+    ntc.output_threshold = new double[n_real_gid];
+    if (n_real_gid > 0) {
+        memcpy(ntc.output_threshold, output_threshold, n_real_gid * sizeof(double));
+    }
 #endif
     for (int i = 0; i < nt.n_presyn; ++i) {  // real cells
         PreSyn* ps = nt.presyns + i;
 
         int ix = output_vindex[i];
-        if (ix == -1 && i < nt.ncell) {  // real cell without a presyn
+        if (ix == -1 && i < n_real_gid) {  // real cell without a presyn
             continue;
         }
         if (ix < 0) {

@@ -158,10 +158,10 @@ double hoc_Exp(double x) {
  */
 void check_bbcore_write_version(const char* version) {
     int major = 0, minor = 0;
-    if (sscanf(version, "%d.%d", &major, &minor) != 2 || major != 1 || minor < 2 || minor > 7) {
+    if (sscanf(version, "%d.%d", &major, &minor) != 2 || major != 1 || minor < 2 || minor > 8) {
         if (nrnmpi_myid == 0)
             fprintf(stderr,
-                    "Error: Incompatible binary input dataset version (supported 1.2..1.7, input %s)\n",
+                    "Error: Incompatible binary input dataset version (supported 1.2..1.8, input %s)\n",
                     version);
         abort();
     }
